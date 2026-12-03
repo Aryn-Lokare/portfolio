@@ -9,6 +9,10 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "@types/figlet": "^1.7.0",
+    "figlet": "^1.13.0",
+    "lucide-react": "^1.87.0",
     "next": "16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
