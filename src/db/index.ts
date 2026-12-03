@@ -22,9 +22,14 @@ export async function ensureSchema() {
       id SERIAL PRIMARY KEY,
       name VARCHAR(120) NOT NULL,
       email VARCHAR(255) NOT NULL,
+      purpose VARCHAR(60) NOT NULL DEFAULT 'General',
       message TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
+  `;
+  await sql`
+    ALTER TABLE contact_messages
+    ADD COLUMN IF NOT EXISTS purpose VARCHAR(60) NOT NULL DEFAULT 'General'
   `;
   await sql`
     CREATE TABLE IF NOT EXISTS guestbook_entries (
@@ -47,14 +52,15 @@ export async function ensureSchema() {
 export async function saveContactMessage(input: {
   name: string;
   email: string;
+  purpose: string;
   message: string;
 }) {
   await ensureSchema();
   const sql = getSql();
   const rows = await sql`
-    INSERT INTO contact_messages (name, email, message)
-    VALUES (${input.name}, ${input.email}, ${input.message})
-    RETURNING id, name, email, created_at
+    INSERT INTO contact_messages (name, email, purpose, message)
+    VALUES (${input.name}, ${input.email}, ${input.purpose}, ${input.message})
+    RETURNING id, name, email, purpose, created_at
   `;
   return rows[0];
 }

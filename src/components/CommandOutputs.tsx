@@ -464,11 +464,34 @@ function AchievementsOutput({ onRunCommand }: { onRunCommand: (cmd: string) => v
 function ContactOutput() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [purpose, setPurpose] = useState("Project Collaboration");
   const [message, setMessage] = useState("");
+  const [website, setWebsite] = useState(""); // honeypot
+  const [challengeQuestion, setChallengeQuestion] = useState("");
+  const [challengeToken, setChallengeToken] = useState("");
+  const [challengeAnswer, setChallengeAnswer] = useState("");
   const [status, setStatus] = useState<
     "idle" | "submitting" | "success" | "error"
   >("idle");
   const [feedback, setFeedback] = useState("");
+
+  async function loadChallenge() {
+    try {
+      const res = await fetch("/api/contact");
+      const data = await res.json();
+      if (data?.question && data?.token) {
+        setChallengeQuestion(data.question);
+        setChallengeToken(data.token);
+        setChallengeAnswer("");
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  useEffect(() => {
+    loadChallenge();
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -478,7 +501,15 @@ function ContactOutput() {
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, message }),
+        body: JSON.stringify({
+          name,
+          email,
+          purpose,
+          message,
+          website,
+          challengeToken,
+          challengeAnswer,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -491,6 +522,8 @@ function ContactOutput() {
       setName("");
       setEmail("");
       setMessage("");
+      setChallengeAnswer("");
+      loadChallenge();
     } catch {
       setStatus("error");
       setFeedback("Network error while sending message.");
@@ -502,10 +535,27 @@ function ContactOutput() {
       onSubmit={handleSubmit}
       className="space-y-3 border border-[rgba(253,252,252,0.14)] bg-[#302c2c] p-4 text-xs sm:text-sm"
     >
-      <div className="border-b border-[rgba(253,252,252,0.12)] pb-2 text-xs text-[#9a9898]">
-        <span className="mr-2 text-[#007aff]">[+]</span>
-        POST /api/contact → Neon PostgreSQL
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(253,252,252,0.12)] pb-2 text-xs text-[#9a9898]">
+        <span>
+          <span className="mr-2 text-[#007aff]">[+]</span>
+          POST /api/contact → Verified Inquiry
+        </span>
+        <span className="text-[11px] text-[#646262]">
+          mx-checked &middot; anti-spam
+        </span>
       </div>
+
+      {/* Honeypot field hidden from human users */}
+      <input
+        type="text"
+        name="website"
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        value={website}
+        onChange={(e) => setWebsite(e.target.value)}
+        className="hidden"
+      />
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block space-y-1">
@@ -513,44 +563,85 @@ function ContactOutput() {
           <input
             type="text"
             required
+            minLength={2}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Your name"
+            placeholder="Your real name"
             className="w-full rounded-[4px] border border-[rgba(253,252,252,0.18)] bg-[#201d1d] px-3 py-2 text-xs text-[#fdfcfc] placeholder:text-[#646262] focus:border-[#fdfcfc] focus:outline-none"
           />
         </label>
         <label className="block space-y-1">
-          <span className="text-xs text-[#9a9898]">email</span>
+          <span className="text-xs text-[#9a9898]">email (verified domain)</span>
           <input
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@domain.com"
+            placeholder="you@company.com"
             className="w-full rounded-[4px] border border-[rgba(253,252,252,0.18)] bg-[#201d1d] px-3 py-2 text-xs text-[#fdfcfc] placeholder:text-[#646262] focus:border-[#fdfcfc] focus:outline-none"
           />
         </label>
       </div>
 
       <label className="block space-y-1">
-        <span className="text-xs text-[#9a9898]">message</span>
+        <span className="text-xs text-[#9a9898]">purpose</span>
+        <select
+          value={purpose}
+          onChange={(e) => setPurpose(e.target.value)}
+          className="w-full rounded-[4px] border border-[rgba(253,252,252,0.18)] bg-[#201d1d] px-3 py-2 text-xs text-[#fdfcfc] focus:border-[#fdfcfc] focus:outline-none"
+        >
+          <option value="Project Collaboration">Project Collaboration</option>
+          <option value="Hiring / Role">Hiring / Role</option>
+          <option value="Consulting / Freelance">Consulting / Freelance</option>
+          <option value="General Inquiry">General Inquiry</option>
+        </select>
+      </label>
+
+      <label className="block space-y-1">
+        <span className="text-xs text-[#9a9898]">message (min 15 chars)</span>
         <textarea
           required
+          minLength={15}
           rows={3}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder="Have a project in mind or want to collaborate?"
+          placeholder="Tell me about the project, role, or idea..."
           className="w-full rounded-[4px] border border-[rgba(253,252,252,0.18)] bg-[#201d1d] px-3 py-2 text-xs text-[#fdfcfc] placeholder:text-[#646262] focus:border-[#fdfcfc] focus:outline-none"
         />
       </label>
 
+      <div className="flex flex-wrap items-center gap-3 rounded-[4px] border border-[rgba(253,252,252,0.12)] bg-[#201d1d] px-3 py-2 text-xs">
+        <span className="text-[#9a9898]">
+          human check:{" "}
+          <strong className="text-[#fdfcfc]">
+            {challengeQuestion ? `${challengeQuestion} =` : "loading..."}
+          </strong>
+        </span>
+        <input
+          type="text"
+          required
+          inputMode="numeric"
+          value={challengeAnswer}
+          onChange={(e) => setChallengeAnswer(e.target.value)}
+          placeholder="?"
+          className="w-20 rounded-[4px] border border-[rgba(253,252,252,0.18)] bg-[#302c2c] px-2.5 py-1 text-xs text-[#fdfcfc] placeholder:text-[#646262] focus:border-[#fdfcfc] focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={loadChallenge}
+          className="text-[11px] text-[#9a9898] underline decoration-[#646262] underline-offset-4 hover:text-[#fdfcfc] cursor-pointer"
+        >
+          refresh
+        </button>
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <button
           type="submit"
-          disabled={status === "submitting"}
+          disabled={status === "submitting" || !challengeToken}
           className="rounded-[4px] bg-[#007aff] px-4 py-1.5 text-xs font-bold text-[#201d1d] transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
         >
-          {status === "submitting" ? "sending..." : "send message"}
+          {status === "submitting" ? "verifying..." : "verify & send"}
         </button>
 
         {feedback && (
